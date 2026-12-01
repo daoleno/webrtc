@@ -123,6 +123,7 @@ type SettingEngine struct {
 
 type renominationSettings struct {
 	enabled           bool
+	manual            bool
 	generator         ice.NominationValueGenerator
 	automatic         bool
 	automaticInterval *time.Duration
@@ -164,11 +165,21 @@ func WithRenominationNominationAttribute(attrType uint16) RenominationOption {
 	}
 }
 
+// WithManualRenomination leaves renomination to the application: the agent
+// renominates only when ICETransport.RenominateCandidatePair is called, never
+// on its own (no automatic renomination).
+func WithManualRenomination() RenominationOption {
+	return func(cfg *renominationSettings) {
+		cfg.manual = true
+	}
+}
+
 var errInvalidRenominationInterval = errors.New("renomination interval must be greater than zero")
 
 // SetICERenomination configures ICE renomination using options for generator, scheduling, and attribute type.
-// Manual control is not exposed yet. This always enables automatic renomination with the default
-// generator unless a custom one is provided.
+// It enables automatic renomination with the default generator unless a custom one is provided, or
+// WithManualRenomination leaves it to ICETransport.RenominateCandidatePair. A controlling agent can
+// renominate a pair with ICETransport.RenominateCandidatePair in either case.
 func (e *SettingEngine) SetICERenomination(options ...RenominationOption) error {
 	cfg := e.renomination
 	for _, opt := range options {
@@ -187,7 +198,8 @@ func (e *SettingEngine) SetICERenomination(options ...RenominationOption) error 
 
 	e.renomination.enabled = true
 	e.renomination.generator = cfg.generator
-	e.renomination.automatic = true
+	e.renomination.manual = cfg.manual
+	e.renomination.automatic = !cfg.manual
 	e.renomination.automaticInterval = cfg.automaticInterval
 	e.renomination.attributeType = cfg.attributeType
 
